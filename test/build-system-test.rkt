@@ -46,10 +46,10 @@
      (check-equal? (cdr (assoc 'emit opts)) '(symbols relocs))
      (check-equal? (cdr (assoc 'verbose opts)) #t))
 
-   (test-case "available-processes 包含四类内置工序"
+   (test-case "available-processes 包含五类内置工序"
      (define names (map process-name available-processes))
      (for-each (lambda (name) (check-true (and (memq name names) #t)))
-               '(translate link encode wrap-elf)))))
+               '(translate link encode wrap-elf wrap-bin)))))
 
 ;; ============================================================================
 ;; build 测试

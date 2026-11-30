@@ -14,6 +14,7 @@
 (require "process/link-process.rkt")
 (require "process/encode-process.rkt")
 (require "process/elf-process.rkt")
+(require "process/bin-process.rkt")
 
 (provide build
          build-file
@@ -32,7 +33,8 @@
   (list (process 'translate translate-process)
         (process 'link link-process)
         (process 'encode encode-process)
-        (process 'wrap-elf elf-process)))
+        (process 'wrap-elf elf-process)
+        (process 'wrap-bin bin-process)))
 
 ;; 按名字查找工序处理器。
 (define (lookup-process name)

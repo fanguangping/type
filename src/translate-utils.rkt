@@ -302,7 +302,10 @@
 ;   (bits->string 42 8) => "00101010"
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 (define (bits->string n width)
-  (~r n #:base 2 #:min-width width #:pad-string "0"))
+  (let* ([s (~r (bitwise-and n (sub1 (arithmetic-shift 1 width)))
+                #:base 2 #:min-width width #:pad-string "0")]
+         [len (string-length s)])
+    (if (> len width) (substring s (- len width)) s)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ; Description: 将二进制字符串转换为整数

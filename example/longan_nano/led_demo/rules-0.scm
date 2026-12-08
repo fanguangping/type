@@ -1,7 +1,7 @@
 (rules
  (processor
   (post
-   (upgrade (lambda (x) x) :<=)))
+   (upgrade (lambda (x) x) :<-)))
  (plugin
   (: local-bind-handler))
  (mapping
@@ -106,7 +106,7 @@
   (*** 处理过程、函数、系统函数定义 ***)
   (p (procedure-name procedure-body)
      (label procedure-name)
-     (:<= procedure-body))
+     (:<- procedure-body))
   (f (func-name #:in in-regs #:out out-regs func-body)
      (*** 形参列表 ***)
      (: params (:param-names in-regs))
@@ -140,8 +140,8 @@
      (label func-name)
      (note "函数序言")
      (push-stack regs)
-     (:<= moves)
-     (:<=
+     (:<- moves)
+     (:<-
       fbody)
      (*** label epilogue ***)
      (note "函数尾声")
@@ -164,5 +164,5 @@
      (: io       (:catch-io args fbody return-tag))
      (!+ signature (append (list func-name) io))
      (label func-name)
-     (:<= fbody)
-     (ret))))
+     (:<- fbody)
+     (ret))))

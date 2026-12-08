@@ -327,12 +327,29 @@
                                  (add x1 x2 x3)
                                  (beq x1 x0 label1)
                                  (beq x2 x0 label2)))
+               ;; 两个标签都指向 add,但引用位置不同,偏移也不同。
                (check-equal? (relocate-program program label-def?)
                              '((label label1)
                                (label label2)
                                (add x1 x2 x3)
                                (beq x1 x0 label1:-1)
-                               (beq x2 x0 label2:-1))))
+                               (beq x2 x0 label2:-2))))
+
+    (test-case "连续标签被远距离引用时共享同一目标"
+               (define program '((label loop)
+                                 (label alias)
+                                 (add x1 x2 x3)
+                                 (add x4 x5 x6)
+                                 (beq x1 x0 loop)
+                                 (beq x2 x0 alias)))
+               ;; alias 与 loop 必须指向同一条 add;旧实现会把 alias 顺延到下一条。
+               (check-equal? (relocate-program program label-def?)
+                             '((label loop)
+                               (label alias)
+                               (add x1 x2 x3)
+                               (add x4 x5 x6)
+                               (beq x1 x0 loop:-2)
+                               (beq x2 x0 alias:-3))))
 
     (test-case "标签定义后有多个指令,引用正确偏移"
                (define program '((label label)
@@ -357,6 +374,21 @@
                                (add x1 x2 x3)
                                ((beq x1 x0 label:-1))
                                (sub x4 x5 x6))))
+
+    (test-case "skip-tags 保留取地址包装中的目标符号"
+               (define program '((label target)
+                                 (add x1 x2 x3)
+                                 (:la-hi target)
+                                 (:la-lo target)
+                                 (beq x1 x0 target)))
+               ;; :la-hi/:la-lo 内部符号必须保持原样,由链接后的 global 绝对地址
+               ;; 统一解析;否则两条指令会各自按所在位置得到不同偏移。
+               (check-equal? (relocate-program program label-def? '(:la-hi :la-lo))
+                             '((label target)
+                               (add x1 x2 x3)
+                               (:la-hi target)
+                               (:la-lo target)
+                               (beq x1 x0 target:-3))))
 
     (test-case "同一标签多次引用"
                (define program '((label loop)

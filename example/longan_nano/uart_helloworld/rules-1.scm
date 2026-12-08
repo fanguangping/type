@@ -1,7 +1,7 @@
 (rules
  (processor
   (post
-   (upgrade (lambda (x) x) :<=)))
+   (upgrade (lambda (x) x) :<-)))
  (function
   (:label (template id)
           (list 'label
@@ -78,16 +78,16 @@
   (!if (condition if-body)
        (: id (gensym))
        (:branch-not condition if-?-end id)
-       (:<= if-body)
+       (:<- if-body)
        (:label if-?-end id))
   (*** 处理if-else语句 ***)
   (!if-else (condition if-body else-body)
             (: id (gensym))
             (:branch-not condition if-?-else id)
-            (:<= if-body)
+            (:<- if-body)
             (:jump if-?-end id)
             (:label if-?-else id)
-            (:<= else-body)
+            (:<- else-body)
             (:label if-?-end id))
   (*** [todo]处理switch语句 ***)
   (*** 处理while语句 ***)
@@ -95,14 +95,14 @@
           (: id (gensym))
           (:label while-?-start id)
           (:branch-not condition while-?-end id)
-          (:<= while-body)
+          (:<- while-body)
           (jump while-?-start id)
           (:label while-?-end id))
   (*** 处理do-while语句 ***)
   (!do-while (condition while-body)
              (: id (gensym))
              (:label while-?-start id)
-             (:<= while-body)
+             (:<- while-body)
              (:branch condition while-?-start id))
   (*** 处理for语句 ***)
   (!for (index start end for-body)
@@ -110,7 +110,7 @@
         (<- index start)
         (:label loop-for-?-cond id)
         (:branch> index end loop-for-?-end id)
-        (:<= for-body)
+        (:<- for-body)
         (++ index)
         (:jump loop-for-?-cond id)
         (:label loop-for-?-end id))
@@ -120,7 +120,7 @@
               (note "begin push stack")
               (-= sp sz)
               (: sz 0)
-              (:<=
+              (:<-
                (:foreach r (idx inc sz reg-bytes) in reg-list
                          (store-word r sp idx)))
               (note "end push stack"))
@@ -128,7 +128,7 @@
   (pop-stack (reg-list)
              (: sz 0)
              (note "begin pop stack")
-             (:<=
+             (:<-
               (<->
                (:foreach r (idx inc sz reg-bytes) in reg-list
                          (load-word r sp idx))))
@@ -159,10 +159,10 @@
       (call name))
   (:s (name io)
       (: bindings (:bind-call signature name io))
-      (:<=
+      (:<-
        (:assign (get-values bindings (in)) ->))
       (call name)
-      (:<=
+      (:<-
        (:assign (get-values bindings (out)) <-)))))
 
-
+

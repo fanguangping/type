@@ -2,7 +2,7 @@
  (processor
   (*** 后处理器 ***)
   (post
-   (upgrade (lambda (x) x) :<=)))
+   (upgrade (lambda (x) x) :<-)))
  (*** 字典映射 ***)
  (mapping
   (add '+)

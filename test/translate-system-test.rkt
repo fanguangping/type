@@ -58,16 +58,32 @@
       (check-equal? (assoc 'y global) '(y 12)))
 
     (test-case "preprocess-source applies processor rules"
-      (define rules '((rules (processor (pre (upgrade (lambda (x) x) :<=))))))
-      (define src '(a b (:<= (c))))
+      (define rules '((rules (processor (pre (upgrade (lambda (x) x) :<-))))))
+      (define src '(a b (:<- (c))))
       (define processed (preprocess-source src rules))
       (check-equal? processed '(a b c)))
 
     (test-case "postprocess-source applies processor rules"
-      (define rules '((rules (processor (post (upgrade (lambda (x) x) :<=))))))
-      (define src '(a b (:<= (c))))
+      (define rules '((rules (processor (post (upgrade (lambda (x) x) :<-))))))
+      (define src '(a b (:<- (c))))
       (define processed (postprocess-source src rules))
       (check-equal? processed '(a b c)))
+
+    (test-case "comparison :<= is not treated as upgrade marker"
+      (define rules '((rules (processor (post (upgrade (lambda (x) x) :<-))))))
+      (define src '(a b (:<= c d)))
+      (define result (translate src '() rules))
+      (check-equal? (first result) '(a b (:<= c d))))
+
+    (test-case "source is forbidden from using reserved upgrade marker"
+      (define rules '((rules)))
+      (check-exn exn:fail?
+                 (lambda () (translate '(:<- (c)) '() rules))))
+
+    (test-case "rules must declare reserved upgrade marker"
+      (define rules '((rules (processor (pre (upgrade (lambda (x) x) :<=))))))
+      (check-exn exn:fail?
+                 (lambda () (preprocess-source '(a b) rules))))
 
     (test-case "translate function works with empty rules"
       (define src '(+ 1 2))

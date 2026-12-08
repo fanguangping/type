@@ -1,7 +1,7 @@
 (rules
  (processor
   (post
-   (upgrade (lambda (x) x) :<=)))
+   (upgrade (lambda (x) x) :<-)))
  (mapping
   (zero 0)
   (ra   1)
@@ -80,4 +80,4 @@
   (branch>=    (x y label)   (bge x y (offset (get-offest label))))
   (jump        (label)       (j (offset (get-offest label))))
   (ret         ()            (jalr zero ra 0))))
-
+

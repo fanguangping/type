@@ -794,7 +794,10 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ; relocate-program: 重定位程序
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-(define (relocate-program program label-definition?)
+(define (relocate-program program label-definition? [skip-tags '()])
+  ;; skip-tags 中的形式(如 :la-hi/:la-lo)整体跳过;链接工序已把代码标签的
+  ;; 绝对地址写入 global,因此这些包装形式中的符号会在编码前直接求值。
+  ;;
   ;; 步骤1: 遍历程序,收集标签定义位置和有效指令信息
   (define def-map (make-hash))          ; 标签名 -> 原始索引
   (define effective-indices '())         ; 有效指令的原始索引列表
@@ -822,8 +825,9 @@
     (error "程序中没有有效指令,无法重定位标签"))
 
   ;; 步骤2: 为每个标签定义分配目标有效索引
+  ;; 注意:多个标签可以紧邻并指向同一条后续指令(别名),不能让它们
+  ;; 因为"该指令已被前一个标签使用"而顺延到下一条指令,否则引用偏移会错一条。
   (define def->target (make-hash))
-  (define used (make-hash))   ; 记录已分配的有效指令的原始索引
 
   ;; 按原始索引排序标签定义
   (define sorted-defs
@@ -833,7 +837,7 @@
   (for-each (lambda (p)
               (define name (car p))
               (define raw-idx (cdr p))
-              ;; 从定义之后查找第一个未被使用的有效指令
+              ;; 从定义之后查找第一条有效指令;所有紧邻标签共享该目标。
               (let loop ((j (+ raw-idx 1)))
                 (cond
                   [(>= j (length program))
@@ -841,16 +845,10 @@
                    (hash-set! def->target name (length effective-indices))]
                   [else
                    (let ((item (list-ref program j)))
-                     (cond
-                       [(label-definition? item)
-                        (loop (+ j 1))]   ; 跳过其他定义
-                       [else
-                        (if (hash-has-key? used j)
-                            (loop (+ j 1))
-                            (begin
-                              (hash-set! used j #t)
-                              (hash-set! def->target name
-                                         (hash-ref original->effective j))))]))])))
+                     (if (label-definition? item)
+                         (loop (+ j 1))   ; 跳过其他标签定义
+                         (hash-set! def->target name
+                                    (hash-ref original->effective j))))])))
             sorted-defs)
 
   ;; 步骤3: 遍历程序,替换引用,生成新程序及映射
@@ -859,6 +857,9 @@
     (cond
       [(label-definition? item)
        ;; 标签定义本身保持不变
+       item]
+      [(and (pair? item) (symbol? (car item)) (memq (car item) skip-tags))
+       ;; 取地址包装形式整体保留,目标符号交给 global 解析为绝对地址
        item]
       [(pair? item)
        ;; 指令:递归处理其每个子元素
@@ -870,6 +871,9 @@
 
   (define (process-sub sub path)
     (cond
+      [(and (pair? sub) (symbol? (car sub)) (memq (car sub) skip-tags))
+       ;; 取地址包装形式内部的符号保持原样
+       sub]
       [(pair? sub)
        ;; 子列表继续递归
        (for/list ([s (in-list sub)] [pos (in-naturals)])

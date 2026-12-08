@@ -97,7 +97,7 @@
                (define new-code (first result))
                (define new-local (second result))
                (define global (third result))
-               (check-equal? new-code '(:<= ((+ 1 2 3))))
+               (check-equal? new-code '(:<- ((+ 1 2 3))))
                (check-equal? new-local '((a 1) (b 2) (c 3)))
                (check-equal? global '()))
 
@@ -109,7 +109,7 @@
                (define new-code (first result))
                (define new-local (second result))
                (define global (third result))
-               (check-equal? new-code '(:<= ((list 1 2 (3 4)))))
+               (check-equal? new-code '(:<- ((list 1 2 (3 4)))))
                (check-equal? new-local '((a 1) (b 2) (rest (3 4)))))
 
     (test-case "剩余参数打包 - 没有剩余参数"
@@ -120,7 +120,7 @@
                (define new-code (first result))
                (define new-local (second result))
                (define global (third result))
-               (check-equal? new-code '(:<= ((list 1 2 ()))))
+               (check-equal? new-code '(:<- ((list 1 2 ()))))
                (check-equal? new-local '((a 1) (b 2) (rest ()))))
 
     (test-case "带可选关键字 - 全部提供"
@@ -131,7 +131,7 @@
                (define new-code (first result))
                (define new-local (second result))
                (define global (third result))
-               (check-equal? new-code '(:<= ((some-op (op1 op2)))))
+               (check-equal? new-code '(:<- ((some-op (op1 op2)))))
                (check-equal? new-local '((func-name main) (in-regs (in (int start) (int end))) (out-regs (out (int result))) (body (op1 op2)))))
 
     (test-case "带可选关键字 - 只提供out和body"
@@ -142,7 +142,7 @@
                (define new-code (first result))
                (define new-local (second result))
                (define global (third result))
-               (check-equal? new-code '(:<= ((some-op (op1 op2)))))
+               (check-equal? new-code '(:<- ((some-op (op1 op2)))))
                (check-equal? new-local '((func-name main) (in-regs ()) (out-regs (out (int result))) (body (op1 op2)))))
 
     (test-case "带可选关键字 - 只提供in和body"
@@ -153,7 +153,7 @@
                (define new-code (first result))
                (define new-local (second result))
                (define global (third result))
-               (check-equal? new-code '(:<= ((some-op (op1 op2)))))
+               (check-equal? new-code '(:<- ((some-op (op1 op2)))))
                (check-equal? new-local '((func-name main) (in-regs (in (int start))) (out-regs ()) (body (op1 op2)))))
 
     (test-case "带可选关键字 - 只提供body"
@@ -164,7 +164,7 @@
                (define new-code (first result))
                (define new-local (second result))
                (define global (third result))
-               (check-equal? new-code '(:<= ((some-op (op1 op2)))))
+               (check-equal? new-code '(:<- ((some-op (op1 op2)))))
                (check-equal? new-local '((func-name main) (in-regs ()) (out-regs ()) (body (op1 op2)))))
 
     (test-case "多个可选关键字 - args和body"
@@ -175,7 +175,7 @@
                (define new-code (first result))
                (define new-local (second result))
                (define global (third result))
-               (check-equal? new-code '(:<= ((apply-op (args (a b c)) (func-body)))))
+               (check-equal? new-code '(:<- ((apply-op (args (a b c)) (func-body)))))
                (check-equal? new-local '((args (args (a b c))) (body (func-body)))))
 
     (test-case "多个可选关键字 - 只提供body"
@@ -186,7 +186,7 @@
                (define new-code (first result))
                (define new-local (second result))
                (define global (third result))
-               (check-equal? new-code '(:<= ((apply-op () (func-body)))))
+               (check-equal? new-code '(:<- ((apply-op () (func-body)))))
                (check-equal? new-local '((args ()) (body (func-body)))))
 
     (test-case "嵌套结构中的变量替换"
@@ -197,7 +197,7 @@
                (define new-code (first result))
                (define new-local (second result))
                (define global (third result))
-               (check-equal? new-code '(:<= ((list 1 (list 2)))))
+               (check-equal? new-code '(:<- ((list 1 (list 2)))))
                (check-equal? new-local '((a 1) (b 2))))
 
     (test-case "无效宏名错误"

@@ -10,6 +10,7 @@
 (require racket/file)
 (require "rule-loader.rkt")
 (require "process/process-utils.rkt")
+(require "process/source-tools.rkt")
 (require "process/translate-process.rkt")
 (require "process/link-process.rkt")
 (require "process/encode-process.rkt")
@@ -73,19 +74,34 @@
       (list (env-ref env 'source) (env-ref env 'global '())))
      (void))))
 
+;; 把 (source "...") / (sources "..." "...") 的值统一为路径列表。
+(define (normalize-source-files source-file who)
+  (define files (if (list? source-file) source-file (list source-file)))
+  (when (null? files)
+    (error who "no source files declared"))
+  files)
+
 ;; 依次执行工序清单。
-;; source-file : 源文件路径(相对 base-dir)
+;; source-file : 单个源文件路径,或源文件路径列表(相对 base-dir)
 ;; stages      : 工序声明列表,形如 '((translate (rules "...")) ...)
 (define (build source-file stages
                #:base-dir [base-dir (current-directory)]
                #:dump-dir [dump-dir #f]
                #:global-options [global-options '()])
-  (define source-path (relative->path-string base-dir source-file))
+  (define source-files (normalize-source-files source-file 'build))
+  (define source-paths
+    (map (lambda (p) (relative->path-string base-dir p)) source-files))
+  (define programs (map read-source source-paths))
+  (define initial-source
+    (if (null? (cdr programs))
+        (car programs)
+        (merge-programs programs 'build)))
   (define resolved-dump-dir
     (and dump-dir
          (relative->path-string base-dir dump-dir)))
   (define initial-env
-    (list (cons 'source (read-source source-path))
+    (list (cons 'source initial-source)
+          (cons 'sources source-paths)
           (cons 'global '())
           (cons 'targets '())
           (cons 'artifacts '())
@@ -129,17 +145,17 @@
   (define (decl-value key)
     (let ([pair (assoc key decls)])
       (and pair (cdr pair))))
-  (define source (decl-value 'source))
+  (define source (or (decl-value 'source) (decl-value 'sources)))
   (define stages (decl-value 'stages))
   (unless (and source stages)
-    (error 'build-file "missing (source ...) or (stages ...) in ~a" path-str))
+    (error 'build-file "missing (source ...)/(sources ...) or (stages ...) in ~a" path-str))
   (define base-dir
     (let ([declared (decl-value 'base-dir)]
           [from-path (path-only path-str)])
       (cond [declared (if (string? declared) declared (path->string declared))]
             [from-path (path->string from-path)]
             [else (current-directory)])))
-  (define reserved '(source stages base-dir dump-dir))
+  (define reserved '(source sources stages base-dir dump-dir))
   (define global-options
     (append (filter (lambda (entry) (not (memq (car entry) reserved))) decls)
             options))

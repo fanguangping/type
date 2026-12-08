@@ -1,7 +1,7 @@
 (rules
  (processor
   (post
-   (upgrade (lambda (x) x) :<=)))
+   (upgrade (lambda (x) x) :<-)))
  (mapping
   (zero 0)
   (ra   1)
@@ -81,7 +81,7 @@
   (remu    (rd rs1 rs2)  (write-bits-32 "0000001" (reg rs2 5) (reg rs1 5) "111" (reg rd 5) "0110011")))
  (macro
   (*** Longan Nano GD32VF103: SRAM 32KB @ 0x20000000, stack top = 0x20008000 ***)
-  (global      (x)           (:<= ((lui sp #x20008000) (addi sp sp 0))))
+  (global      (x)           (:<- ((lui sp #x20008000) (addi sp sp 0))))
   (label       (x)           ())
   (-=          (x imm)       (subi x x imm))
   (+=          (x imm)       (addi x x imm))
@@ -111,4 +111,4 @@
   (mv          (rd rs)       (addi rd rs 0))
   (beqz        (rs label)    (beq rs zero (offset (get-offest label))))
   (bnez        (rs label)    (bne rs zero (offset (get-offest label))))))
-
+

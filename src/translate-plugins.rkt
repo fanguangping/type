@@ -25,6 +25,26 @@
 ; 绑定 origin-handler 标记
 (define source-notation ':::)
 
+;; 宏展开结果要包在 upgrade 外提标签里。标签由当前 rules 的处理器规则
+;; (processor (post (upgrade (lambda (x) x) :<-))) 决定。
+;; 统一使用保留结构标记 :<-,避免和条件比较符 :<= 冲突。
+;; 找不到 upgrade 规则时也退回 :<-。
+(define (tag-from-processor r)
+  ;; r 形如 (processor post (upgrade (lambda (x) x) :<-))
+  (define u (and (pair? r) (>= (length r) 3) (list-ref r 2)))
+  (and (pair? u)
+       (eq? (car u) 'upgrade)
+       (>= (length u) 3)
+       (symbol? (list-ref u 2))
+       (list-ref u 2)))
+
+(define *default-upgrade-tag* ':<-)
+
+(define (upgrade-tag rule-selector)
+  (or (tag-from-processor (rule-selector 'post))
+      (tag-from-processor (rule-selector 'pre))
+      *default-upgrade-tag*))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ; 说明: 求值处理器,对给定节点进行求值,处理符号的内置函数、局部/全局绑定,
 ;       并支持通过 rule-selector 获取规则的定义。
@@ -65,11 +85,16 @@
           (if (builtin-operator? sym)
               (eval sym ns)
               #f))))
+  (define (binding-value pair)
+    (cond ((not pair) #f)
+          ((pair? (cdr pair)) (cadr pair))
+          (else (cdr pair))))
+
   (define (binding sym)
     (let ((lr (assoc sym local)))
-      (if lr (second lr)
+      (if lr (binding-value lr)
           (let ((gr (assoc sym global)))
-            (if gr (second gr)
+            (if gr (binding-value gr)
                 sym)))))
   (define (symbol-val sym)
     (if (symbol? sym)
@@ -114,7 +139,7 @@
 ;                    * 如果剩余一个参数,则绑定到该原子;
 ;                    * 如果剩余多个参数,则绑定到这些参数组成的列表;
 ;                    * 如果没有剩余,则绑定到空列表。
-;              生成的绑定用于替换 body 中的变量,得到展开后的代码,并包装在 '(:<= ...) 中。
+;              生成的绑定用于替换 body 中的变量,得到展开后的代码,并包装在 '(:<- ...) 中。
 ;              同时将绑定添加到局部环境。
 ; Input:
 ;   node         -> 宏调用节点,如 '(macro arg1 arg2)
@@ -123,11 +148,11 @@
 ;   global       -> 当前全局绑定列表
 ; Output:
 ;   返回三个值的列表:(展开后的新节点 更新后的local 原global)
-;   其中新节点为 '(:<= 展开代码)
+;   其中新节点为 '(:<- 展开代码)
 ; Example:
 ;   假设宏定义 '(my-plus (x y) (+ x y))
 ;   (macro-expand-handler '(my-plus 3 5) selector local global)
-;   => '((:<= (+ 3 5)) ((x 3) (y 5)) global)
+;   => '((:<- (+ 3 5)) ((x 3) (y 5)) global)
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 (define (macro-expand-handler node rule-selector local global)
   (log-print "[macro-expand-handler]" node local global)
@@ -184,7 +209,7 @@
   (define bindings (match-pattern pattern args))
   (log-print "[macro-expand-handler bindings]" bindings)
   (define expanded (walk-replace body bindings))
-  (list (list ':<= expanded) (append local bindings) global))
+  (list (list (upgrade-tag rule-selector) expanded) (append local bindings) global))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ; 说明: 将键值对绑定到局部环境,如果键已存在则更新其值,否则追加新绑定。

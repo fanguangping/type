@@ -26,10 +26,20 @@
   (not (and (list? form) (pair? form)
             (memq (first form) '(label global note)))))
 
-;; 取程序中的代码形式列表。程序形如 (:program (code...) (:data ...))。
+;; 展开源码中可能出现的「文件内代码块」一层包装,但不拆开真正的指令形式。
+;; 指令形式的 car 是算符符号(如 label/li/call),代码块的 car 则是另一个列表。
+(define (flatten-code-forms forms)
+  (cond [(null? forms) '()]
+        [(and (pair? (car forms)) (pair? (caar forms)))
+         (append (flatten-code-forms (car forms))
+                 (flatten-code-forms (cdr forms)))]
+        [else
+         (cons (car forms) (flatten-code-forms (cdr forms)))]))
+
+;; 取程序中的代码形式列表。程序形如 (:program (:code ...) (:data ...))。
 (define (program-code program)
   (if (and (list? program) (>= (length program) 2))
-      (second program)
+      (flatten-code-forms (second program))
       '()))
 
 ;; 收集标签偏移,每条指令 4 字节。

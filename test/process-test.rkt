@@ -103,6 +103,37 @@
         (check-equal? (env-ref env 'symbols) '((main 0) (spin 4)))
         (check-equal? (env-ref env 'relocs) '((0 main 18 0))))))
 
+   (test-case "link-process 计算数据符号绝对地址与 bss 大小"
+     (with-temp-process
+      (lambda (dir)
+        (write-text (build-path dir "rules.scm") "(rules)")
+        (define program
+          '(:program
+            ((label _start) (la t0 msg))
+            (:data (:string msg "hi"))
+            (:bss (:space counter 4))))
+        (define env
+          (link-process
+           (list (cons 'source program)
+                 (cons 'global '())
+                 (cons 'base-dir (path->string dir)))
+           (list (cons 'rules "rules.scm")
+                 (cons 'class 32)
+                 (cons 'emit '(symbols relocs))
+                 (cons 'layout '((entry _start)
+                                 (base #x08000000)
+                                 (align #x1000))))))
+        (check-equal? (cdr (assoc '_start (env-ref env 'global))) #x08000000)
+        (check-equal? (cdr (assoc 'msg (env-ref env 'global))) #x08000004)
+        (check-equal? (cdr (assoc 'counter (env-ref env 'global))) #x08000008)
+        (check-equal? (env-ref env 'data)
+                      (bytes (char->integer #\h) (char->integer #\i) 0))
+        (check-equal? (env-ref env 'bss-size) 4)
+        (check-equal? (env-ref env 'symbols)
+                      (list '(_start 0)
+                            (list 'msg #x08000004 'global 'object 'data 3)
+                            (list 'counter #x08000008 'global 'object 'bss 4))))))
+
    (test-case "encode-process 把二进制字符串编码为字节"
      (define strings
        (list "00000000000000000000000000000001"
@@ -117,6 +148,16 @@
              (list ':data)))
      (define env (encode-process (list (cons 'source program)) '()))
      (check-equal? (env-ref env 'code) (bytes 1 0 0 0)))
+
+   (test-case "encode-process 从源码生成 data 与 bss-size"
+     (define program
+       '(:program
+         ("00000000000000000000000000000001")
+         (:data (:byte marker #xAA))
+         (:bss (:space slot 4))))
+     (define env (encode-process (list (cons 'source program)) '()))
+     (check-equal? (env-ref env 'data) (bytes #xAA))
+     (check-equal? (env-ref env 'bss-size) 4))
 
    (test-case "elf-process 生成目标文件并登记产物"
      (with-temp-process

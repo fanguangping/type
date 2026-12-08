@@ -1,15 +1,15 @@
 (rules
  (processor
   (post
-   (upgrade (lambda (x) x) :<=)))
+   (upgrade (lambda (x) x) :<-)))
  (function
   (~s          (x) (symbol->string x))
   (~r          (x) (~a x))
   (apd         (lst) (string-append* lst))
   (mklabel     (x) (string-replace x "-" "_")))
  (macro
-  (:-putchar   ()            (:<= ("li a7,11" "ecall")))
-  (:-quit      ()            (:<= ("li a7,93" "ecall")))
+  (:-putchar   ()            (:<- ("li a7,11" "ecall")))
+  (:-quit      ()            (:<- ("li a7,93" "ecall")))
   (global      (x)           (apd (".globl " (mklabel (~s x)))))
   (signature   (name in out) "")
   (return-value   (name out) "")
@@ -33,9 +33,9 @@
   (<-          (x y)         (apd ("addi " (~s x) "," (~s y) ",0")))
   (->          (x y)         (apd ("addi " (~s y) "," (~s x) ",0")))
   (call        (label)       (apd ("jal ra," (mklabel (~s label)))))
-  (syscall     (x)           (:<= ("ecall")))
+  (syscall     (x)           (:<- ("ecall")))
   (branch>     (x y label)   (apd ("bgt " (~s x) "," (~s y) "," (mklabel (~s label)))))
   (branch>=    (x y label)   (apd ("bge " (~s x) "," (~s y) "," (mklabel (~s label)))))
   (jump        (label)       (apd ("j " (mklabel (~s label)))))
-  (ret         ()            (:<= ("ret")))))
-
+  (ret         ()            (:<- ("ret")))))
+

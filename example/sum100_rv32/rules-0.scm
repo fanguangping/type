@@ -1,7 +1,7 @@
 (rules
  (processor
   (post
-   (upgrade (lambda (x) x) :<=)))
+   (upgrade (lambda (x) x) :<-)))
  (plugin
   (: local-bind-handler))
  (mapping
@@ -50,7 +50,7 @@
   (*** 处理过程、函数、系统函数定义 ***)
   (p (procedure-name procedure-body)
      (label procedure-name)
-     (:<= procedure-body))
+     (:<- procedure-body))
   (f (func-name #:in in-regs #:out out-regs func-body)
      (: arg-maps (:rename (in-regs) rs-in))
      (: ret-maps (:rename (out-regs) rs-out))
@@ -65,7 +65,7 @@
      (label func-name)
      (note "函数序言")
      (push-stack regs)
-     (:<=
+     (:<-
       fbody)
      (*** label epilogue ***)
      (note "函数尾声")
@@ -81,7 +81,6 @@
      (: fbody    (:replace sysfunc-body reg-maps))
      (!+ signature (append (list func-name) io))
      (label func-name)
-     (:<= fbody)
+     (:<- fbody)
      (ret))))
-
 

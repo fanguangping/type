@@ -83,7 +83,7 @@
         (check-true (file-exists? (build-path dir "build" "build-stage0.txt")))
         (check-true (string-contains?
                      (file->string (build-path dir "build" "build-stage0.txt"))
-                     "(x)"))))
+                     "(x)")))))
 
    (test-case "build 对未知工序报错"
      (with-temp-build
@@ -104,7 +104,42 @@
          "(build (source \"source.scm\") (stages (translate (rules \"rules-0.scm\"))))")
         (define env
           (build-file (path->string (build-path dir "build.scm"))))
-        (check-equal? (env-ref env 'source) '(z))))))))
+        (check-equal? (env-ref env 'source) '(z))))
+
+    (test-case "build 支持多个 source 文件并合并程序"
+      (with-temp-build
+       (lambda (dir)
+         (write-text (build-path dir "a.scm")
+                     "(:program (:code (a1)) (:data (:byte x 1)) (:bss))")
+         (write-text (build-path dir "b.scm")
+                     "(:program (:code (b1)) (:data (:byte y 2)) (:bss))")
+         (write-text (build-path dir "rules-0.scm") "(rules)")
+         (define env
+           (build (list "a.scm" "b.scm")
+                  '((translate (rules "rules-0.scm")))
+                  #:base-dir (path->string dir)))
+         (check-equal? (env-ref env 'source)
+                       '(:program
+                         (:code (a1 b1))
+                         (:data (:byte x 1) (:byte y 2))
+                         (:bss)))
+         (check-equal? (length (env-ref env 'sources)) 2))))
+
+    (test-case "build-file 支持 (sources ...) 声明"
+      (with-temp-build
+       (lambda (dir)
+         (write-text (build-path dir "a.scm") "(:program (:code (a)) (:data) (:bss))")
+         (write-text (build-path dir "b.scm") "(:program (:code (b)) (:data) (:bss))")
+         (write-text (build-path dir "rules-0.scm") "(rules)")
+         (write-text
+          (build-path dir "build.scm")
+          "(build (sources \"a.scm\" \"b.scm\")
+                  (stages (translate (rules \"rules-0.scm\"))))")
+         (define env
+           (build-file (path->string (build-path dir "build.scm"))))
+         (check-equal? (env-ref env 'source)
+                       '(:program (:code (a b)) (:data) (:bss)))
+         (check-equal? (length (env-ref env 'sources)) 2)))))))
 
 (run-tests (test-suite "Build system tests"
                        option-tests

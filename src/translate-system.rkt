@@ -89,8 +89,35 @@
 ;; 辅助函数:源文件预处理/后处理
 ;; ============================================================================
 
+;; upgrade 外提标记:统一保留结构标记,源码中禁止使用。
+(define upgrade-tag ':<-)
+
+(define (check-upgrade-rule p)
+  (when (and (pair? p) (eq? (first p) 'upgrade))
+    (define tag (and (>= (length p) 3) (third p)))
+    (unless (eq? tag upgrade-tag)
+      (error 'build
+             "upgrade 外提标记必须是 ~a,实际为 ~a"
+             upgrade-tag tag))))
+
+(define (check-reserved-symbols form)
+  (define (walk x)
+    (cond
+      [(symbol? x)
+       (when (eq? x upgrade-tag)
+         (error 'translate
+                "~a 是保留结构标记,不能出现在源码中" x))]
+      [(pair? x)
+       (cond
+         [(eq? (car x) 'quote) (void)]
+         [else (for-each walk x)])]
+      [else (void)]))
+  (walk form))
+
 (define (process-source-with-rules src tag rules)
   (define ns (make-base-namespace))
+  (define ps (get-values rules (list 'rules 'processor tag)))
+  (for-each check-upgrade-rule ps)
   (foldr
    (lambda (p source)
      (let ((proc (processor (first p)))
@@ -101,7 +128,7 @@
                     (if (symbol? rule) rule
                         (eval rule ns))))))
    src
-   (get-values rules (list 'rules 'processor tag))))
+   ps))
 
 (define (preprocess-source source rules)
   (process-source-with-rules source 'pre rules))
@@ -113,11 +140,18 @@
 ;; 辅助函数:表达式求值与绑定
 ;; ============================================================================
 
+;; 绑定项既可能是规则 mapping 产生的正规二元组 (name value),也可能是
+;; 链接工序写入的数据符号点对 (name . value)。两种形式都取绑定的值。
+(define (binding-value pair)
+  (cond ((not pair) #f)
+        ((pair? (cdr pair)) (cadr pair))
+        (else (cdr pair))))
+
 (define (lookup-binding sym local global)
   (let ((lr (assoc sym local)))
-    (if lr (second lr)
+    (if lr (binding-value lr)
         (let ((gr (assoc sym global)))
-          (if gr (second gr)
+          (if gr (binding-value gr)
               sym)))))
 
 (define (eval-atom atm local global)
@@ -201,6 +235,7 @@
   (define rule-selector (rule-selector-from-trie trie))
   (define mappings (get-values rules '(rules mapping)))
   (define preprocessed (preprocess-source source rules))
+  (check-reserved-symbols preprocessed)
   (define global-env (append global (initialize-global-bindings mappings rule-selector)))
   (define walked (fixed-point-walk preprocessed global-env rule-selector source))
   (define final (postprocess-source (first walked) rules))

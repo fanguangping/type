@@ -1,6 +1,6 @@
 #lang racket
 (require rackunit)
-(require "../src/trie.rkt")
+(require "../src/utils/trie.rkt")
 
 ;; 测试空 Trie
 (test-case "Empty trie"

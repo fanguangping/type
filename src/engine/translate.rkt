@@ -11,16 +11,18 @@
          *type-version*)
 
 (require racket/runtime-path)
-(require "source-processors.rkt")
-(require "translate-utils.rkt")
-(require "translate-plugins.rkt")
-(require "trie.rkt")
+(require "processors.rkt")
+(require "../utils/log.rkt")
+(require "../utils/base.rkt")
+(require "../utils/state.rkt")
+(require "plugins.rkt")
+(require "../utils/trie.rkt")
 
 ;; ============================================================================
 ;; 版本信息
 ;; ============================================================================
 
-;; 版本号唯一来源为仓库根目录的 info.rkt。
+;; 版本号唯一来源为 src/info.rkt。
 ;; 使用基础 read 解析 (define version "..."),兼容 Racket 7.5 的 info.rkt 限制。
 (define-runtime-path info-file "../info.rkt")
 
@@ -227,17 +229,20 @@
 
 ;; ============================================================================
 ;; 主翻译函数(对外接口)
-;; ============================================================================
-
-(define (translate source global rules)
+;; #:state 为可选的跨阶段状态值；返回值依次为 (最终源码 全局绑定 新状态)。
+;; 状态在本次遍历内写入独立状态盒，失败时不会污染调用方持有的旧状态。
+(define (translate source global rules #:state [state '()])
   (log-print "[translate]" source)
+  (prepare-function-rules! rules)
   (define trie (build-rules rules))
   (define rule-selector (rule-selector-from-trie trie))
   (define mappings (get-values rules '(rules mapping)))
   (define preprocessed (preprocess-source source rules))
   (check-reserved-symbols preprocessed)
   (define global-env (append global (initialize-global-bindings mappings rule-selector)))
-  (define walked (fixed-point-walk preprocessed global-env rule-selector source))
-  (define final (postprocess-source (first walked) rules))
-  (list final (third walked)))
+  (define state-box (box state))
+  (parameterize ([current-stage-state state-box])
+    (define walked (fixed-point-walk preprocessed global-env rule-selector source))
+    (define final (postprocess-source (first walked) rules))
+    (list final (third walked) (unbox state-box))))
 

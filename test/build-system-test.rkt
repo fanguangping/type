@@ -5,7 +5,7 @@
          racket/file
          racket/runtime-path
          racket/string
-         "../src/build-system.rkt")
+         "../src/build/system.rkt")
 
 ;; ============================================================================
 ;; 测试辅助
@@ -139,7 +139,40 @@
            (build-file (path->string (build-path dir "build.scm"))))
          (check-equal? (env-ref env 'source)
                        '(:program (:code (a b)) (:data) (:bss)))
-         (check-equal? (length (env-ref env 'sources)) 2)))))))
+         (check-equal? (length (env-ref env 'sources)) 2)))))
+
+     (test-case "build 回调记录输入与各阶段输出"
+       (with-temp-build
+        (lambda (dir)
+          (write-text (build-path dir "source.scm") "(x)")
+          (write-text (build-path dir "rules-0.scm") "(rules (mapping (x y)))")
+          (write-text (build-path dir "rules-1.scm") "(rules (mapping (y z)))")
+          (write-text
+           (build-path dir "build.scm")
+           "(build (source \"source.scm\")
+                   (stages (translate (rules \"rules-0.scm\"))
+                           (translate (rules \"rules-1.scm\"))))")
+          (define decl (read-build-declaration (build-path dir "build.scm")))
+          (check-equal? (length (build-decl-stages decl)) 2)
+          (define events '())
+          (define env
+            (build "source.scm"
+                   '((translate (rules "rules-0.scm"))
+                     (translate (rules "rules-1.scm")))
+                   #:base-dir (path->string dir)
+                   #:on-init
+                   (lambda (e)
+                     (set! events (cons (list 'init (env-ref e 'source)) events)))
+                   #:on-stage
+                   (lambda (index name stage-decl options before after)
+                     (set! events
+                           (cons (list index name (env-ref after 'source))
+                                 events)))))
+          (check-equal? (env-ref env 'source) '(z))
+          (check-equal? (reverse events)
+                        '((init (x))
+                          (0 translate (y))
+                          (1 translate (z)))))))))
 
 (run-tests (test-suite "Build system tests"
                        option-tests

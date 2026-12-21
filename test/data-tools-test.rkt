@@ -2,8 +2,8 @@
 
 (require rackunit
          rackunit/text-ui
-         "../src/process/source-tools.rkt"
-         "../src/process/data-tools.rkt")
+         "../src/build/source.rkt"
+         "../src/build/memory.rkt")
 
 ;; ============================================================================
 ;; 多文件源码合并测试

@@ -5,8 +5,9 @@
 ;; ============================================================================
 
 (require racket/runtime-path)
-(require "src/translate-system.rkt")
-(require "src/build-system.rkt")
+(require racket/string)
+(require "engine/translate.rkt")
+(require "build/system.rkt")
 
 (provide *type-version*
          print-version
@@ -19,8 +20,8 @@
 
 ;; 运行时路径:用于在新命名空间中加载入口模块与翻译系统模块。
 (define-runtime-path type-module-path "type.rkt")
-(define-runtime-path src-dir "src")
-(define translate-module-path (build-path src-dir "translate-system.rkt"))
+(define-runtime-path gui-module-path "type-gui.rkt")
+(define-runtime-path translate-module-path "engine/translate.rkt")
 
 (define program-name "TYPE")
 
@@ -37,14 +38,16 @@
   (fprintf out "~a v~a - translate your programs easily~n~n"
            program-name *type-version*)
   (fprintf out "Usage:~n")
-  (fprintf out "  racket type.rkt --version     Show version and exit.~n")
-  (fprintf out "  racket type.rkt -v            Same as --version.~n")
-  (fprintf out "  racket type.rkt --help        Show this help and exit.~n")
-  (fprintf out "  racket type.rkt -h            Same as --help.~n")
-  (fprintf out "  racket type.rkt --build FILE  Build from a process-list declaration.~n")
-  (fprintf out "  racket type.rkt -b FILE       Same as --build.~n")
-  (fprintf out "  racket type.rkt --verbose     Print stages while building.~n")
-  (fprintf out "  racket type.rkt               Start REPL with a welcome message.~n~n")
+  (fprintf out "  racket src/type.rkt --version     Show version and exit.~n")
+  (fprintf out "  racket src/type.rkt -v            Same as --version.~n")
+  (fprintf out "  racket src/type.rkt --help        Show this help and exit.~n")
+  (fprintf out "  racket src/type.rkt -h            Same as --help.~n")
+  (fprintf out "  racket src/type.rkt --build FILE  Build from a process-list declaration.~n")
+  (fprintf out "  racket src/type.rkt -b FILE       Same as --build.~n")
+  (fprintf out "  racket src/type.rkt --gui [FILE]   Open the graphical build viewer.~n")
+  (fprintf out "  racket src/type.rkt -g [FILE]      Same as --gui.~n")
+  (fprintf out "  racket src/type.rkt --verbose     Print stages while building.~n")
+  (fprintf out "  racket src/type.rkt               Start REPL with a welcome message.~n~n")
   (fprintf out "REPL hint:~n")
   (fprintf out "  (translate source '() rules)  Translate an S-expression program.~n")
   (fprintf out "  (build-file \"path/to/build.scm\")  Run a build declaration.~n"))
@@ -71,6 +74,12 @@
   (cond
     [(or (member "--version" args) (member "-v" args)) 'version]
     [(or (member "--help" args) (member "-h" args)) 'help]
+    [(or (member "--gui" args) (member "-g" args))
+     (define flag (if (member "--gui" args) "--gui" "-g"))
+     (define rest (remove flag args))
+     (if (and (pair? rest) (not (string-prefix? (car rest) "-")))
+         (list 'gui (car rest))
+         'gui)]
     [(or (member "--build" args) (member "-b" args))
      (let* ([flag (if (member "--build" args) "--build" "-b")]
             [value (option-value args flag)])
@@ -107,6 +116,12 @@
     [(eq? action 'version) (print-version)]
     [(eq? action 'help) (print-usage)]
     [(eq? action 'repl) (start-repl)]
+    [(or (eq? action 'gui)
+         (and (pair? action) (eq? (first action) 'gui)))
+     (define run-gui (dynamic-require gui-module-path 'run-gui))
+     (if (pair? action)
+         (run-gui (second action))
+         (run-gui))]
     [(and (pair? action) (eq? (first action) 'build))
      (define options
        (if (member "--verbose" args) (list (cons 'verbose #t)) '()))

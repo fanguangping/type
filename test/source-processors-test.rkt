@@ -2,7 +2,7 @@
 
 (require rackunit
          rackunit/text-ui
-         "../src/source-processors.rkt")
+         "../src/engine/processors.rkt")
 
 (define processor-tests
   (test-suite

@@ -24,7 +24,7 @@
 ;;   (load-addr #x08000000)   可选，覆盖 env 'load-addr / layout base
 
 (require racket/file
-         "process-utils.rkt")
+         "../env.rkt")
 
 (provide bin-process
          type-code->bin-bytes)

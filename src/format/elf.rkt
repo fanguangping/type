@@ -3,7 +3,7 @@
 ;; ============================================================================
 ;; ELF 文件包装器 (ELF file wrapper)
 ;; ============================================================================
-;; 依据 ruleset/elf/elf-file.scm 中的布局规则,把代码段、数据段、符号表与
+;; 依据同目录下 elf-file.scm 中的布局规则,把代码段、数据段、符号表与
 ;; 重定位信息打包为 ELF32/ELF64 文件:
 ;;   - wrap-executable : 生成可执行文件 (ET_EXEC,带程序头),对应 issue #8
 ;;   - wrap-object     : 生成可重定位目标文件 (ET_REL,带重定位项),对应 issue #9
@@ -33,10 +33,8 @@
          write-elf-file
          elf-memory-layout)
 
-;; 规则文件位于仓库根目录的 ruleset/elf/elf-file.scm。
-;; 本模块位于 src/wrapper/,因此向上两级到达仓库根目录。
-(define-runtime-path default-elf-rules-path
-  (build-path ".." ".." "ruleset" "elf" "elf-file.scm"))
+;; 规则文件位于本模块同目录的 elf-file.scm。
+(define-runtime-path default-elf-rules-path "elf-file.scm")
 
 ;; ---------------------------------------------------------------------------
 ;; 常量

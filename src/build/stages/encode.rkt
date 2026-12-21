@@ -7,10 +7,9 @@
 ;; 若构建环境中还没有 'data(例如没有 link 工序),则从源码的
 ;; (:data ...) / (:bss ...) 声明直接生成数据字节和 .bss 大小。
 
-(require "../wrapper/elf-file-wrapper.rkt")
-(require "process-utils.rkt")
-(require "symbol-tools.rkt")
-(require "data-tools.rkt")
+(require "../../format/elf.rkt")
+(require "../env.rkt")
+(require "../memory.rkt")
 
 (provide encode-process)
 

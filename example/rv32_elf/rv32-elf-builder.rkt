@@ -7,7 +7,7 @@
 
 (require racket/file)
 (require racket/runtime-path)
-(require "../../src/build-system.rkt")
+(require "../../src/build/system.rkt")
 
 (define-runtime-path example-dir ".")
 

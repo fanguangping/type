@@ -13,11 +13,10 @@
 ;;   - 把数据符号的绝对地址加入 global,供编码层 la 使用;
 ;;   - 把数据符号写入 ELF 符号表。
 
-(require "../translate-system.rkt")
-(require "../rule-loader.rkt")
-(require "process-utils.rkt")
-(require "symbol-tools.rkt")
-(require "data-tools.rkt")
+(require "../../engine/translate.rkt")
+(require "../loader.rkt")
+(require "../env.rkt")
+(require "../memory.rkt")
 
 (provide link-process
           parse-layout-dsl)
@@ -32,8 +31,11 @@
   (define rules (read-rules rules-path))
   (define result (translate (env-ref env 'source)
                             (env-ref env 'global '())
-                            rules))
-  (env-set (env-set env 'source (first result)) 'global (second result)))
+                            rules
+                            #:state (env-ref env 'state '())))
+  (env-set (env-set (env-set env 'source (first result))
+                    'global (second result))
+           'state (third result)))
 
 ;; ---------------------------------------------------------------------------
 ;; 布局 DSL (layout ...)
@@ -115,7 +117,7 @@
 
 (define (link-process env options)
   (define rules-path
-    (resolve-option-path (env-ref env 'base-dir) options 'rules))
+    (resolve-rules-path (env-ref env 'base-dir) options))
   (define layout-form (options-ref options 'layout #f))
   (define layout (and layout-form (parse-layout-dsl layout-form)))
   (define base (or (and layout (cdr (assoc 'base layout)))

@@ -13,11 +13,11 @@ TYPE 是一个基于规则的、语义驱动的计算机程序翻译系统。它
 ## ✨ 核心特性
 
 - **语义驱动翻译**：基于九种核心翻译语义（顺序、字典、求值、指代、转换、升级、消除、位置、索引），实现灵活强大的程序转换
-- **工序清单构建**：`type.rkt` 作为统一入口，把源码与「规则 + 工序」清单交给构建器，串联翻译、链接、编码与包装
+- **工序清单构建**：`src/type.rkt` 作为统一入口，把源码与「规则 + 工序」清单交给构建器，串联翻译、链接、编码与包装
 - **多阶段流水线**：支持通过规则文件串联多个翻译阶段，每个阶段独立配置
 - **可逆/不可逆翻译**：支持对等（可逆）与不对等（不可逆）的翻译策略
 - **S 表达式原生支持**：翻译源与目标均为 S 表达式，完美适配 Lisp 系语言生态
-- **ELF 文件包装**：依据 `ruleset/elf/elf-file.scm` 布局规则，生成 ELF32/ELF64 可执行文件（ET_EXEC）与可重定位目标文件（ET_REL），支持符号解析与 `.rela.text` 重定位项，入口点默认为 `_start`
+- **ELF 文件包装**：依据 `src/format/elf-file.scm` 布局规则，生成 ELF32/ELF64 可执行文件（ET_EXEC）与可重定位目标文件（ET_REL），支持符号解析与 `.rela.text` 重定位项，入口点默认为 `_start`
 - **高度可扩展**：翻译系统核心稳定，翻译规则完全可定制
 
 ---
@@ -81,7 +81,7 @@ TYPE 是一个基于规则的、语义驱动的计算机程序翻译系统。它
 3. **执行翻译**
    ```scheme
    ;; 在 Racket REPL 中
-   (require "type.rkt")
+   (require "src/type.rkt")
    
    ;; 直接翻译一个 S 表达式程序
    (translate source '() rules)
@@ -101,26 +101,33 @@ TYPE 是一个基于规则的、语义驱动的计算机程序翻译系统。它
 
 ### 版本与帮助
 
-TYPE 提供统一的命令行入口 `type.rkt`，可查看版本、帮助，或进入带欢迎信息的 REPL：
+TYPE 提供统一的命令行入口 `src/type.rkt`，可查看版本、帮助，或进入带欢迎信息的 REPL：
 
 ```bash
 # 查看版本号,输出形如 TYPE v0.1.0
-racket type.rkt --version
-racket type.rkt -v
+racket src/type.rkt --version
+racket src/type.rkt -v
 
 # 查看帮助
-racket type.rkt --help
-racket type.rkt -h
+racket src/type.rkt --help
+racket src/type.rkt -h
 
 # 进入 REPL(启动时显示项目名称、版本号和简要使用提示)
-racket type.rkt
+racket src/type.rkt
 
 # 根据工序清单构建最终成品
-racket type.rkt --build example/rv32_elf/build.scm
-racket type.rkt -b example/rv32_elf/build.scm --verbose
+racket src/type.rkt --build example/rv32_elf/build.scm
+racket src/type.rkt -b example/rv32_elf/build.scm --verbose
+
+# 打开图形界面查看各阶段输出与相邻阶段对照
+racket src/type.rkt --gui
+racket src/type.rkt --gui example/stdrule/smoke/build.scm
+racket src/type-gui.rkt example/stdrule/smoke/build.scm
 ```
 
-版本号统一存放在仓库根目录的 `info.rkt` 中；`raco pkg` 元数据直接读取它，翻译核心中的 `*type-version*` 通过基础 `read` 解析同一处定义，发布时只需修改一处。
+图形界面支持选择 `build.scm`、编辑规则集根目录、为单个阶段选择规则集文件，运行构建后可查看每个阶段的构建环境输出，并通过左右并排的差异高亮对照相邻阶段；构建日志和失败信息在「构建日志」及状态栏中显示。
+
+版本号统一存放在 `src/info.rkt` 中；以 `src/` 作为包根时，`raco pkg` 元数据可直接读取它，翻译核心中的 `*type-version*` 通过基础 `read` 解析同一处定义，发布时只需修改一处。
 
 ---
 
@@ -161,6 +168,10 @@ example.scm + build.scm
 ```
 
 每个阶段独立配置规则与选项，`build.scm` 中的相对路径以清单文件所在目录为基准。
+可在 `(build ...)` 顶层声明 `(rules-root "...")`，此后各阶段 `(rules "...")`
+中的相对路径改为以该目录为基准（`rules-root` 自身仍相对清单文件目录解析），
+例如 `(rules-root "../../../ruleset")` 后写 `(rules "core/20-control.scm")`；
+未声明时行为不变。
 
 ### 工序清单示例
 
@@ -211,11 +222,17 @@ example.scm + build.scm
 └─────────────────────────────────────────────────────┘
 ```
 
+翻译工序之间除了源码 `source` 与全局绑定 `global`，还通过构建环境的 `state`
+键传递跨阶段编译状态。`translate` 可接收 `#:state` 并返回
+`(最终源码 全局绑定 新状态)`；规则函数通过 `stage-state` / `stage-state-set!`
+读写该状态。状态不写入源码 AST，也不参与序列化，因此阶段转储和 GUI 的相邻阶段
+对照只显示程序本身，编译状态在构建环境输出中单独列出。
+
 ### 寄存器分配
 
 寄存器是有限资源，函数调用又会改写一部分寄存器。若把跨调用仍然有用的值留在易失寄存器里，
 调用返回后这个值就被覆盖了。`example/rv32_elf` 早期用「把 `end` 硬搬到 `a2`」绕过该问题，
-这是不可扩展的补丁；现在由 `src/register-allocator.rkt` 统一解决。
+这是不可扩展的补丁；现在由 `src/utils/register-allocator.rkt` 统一解决。
 
 **为什么要入栈/出栈**
 
@@ -228,7 +245,7 @@ example.scm + build.scm
 
 **算法是纯机制，约定来自规则文件**
 
-`src/register-allocator.rkt` 不预设任何目标平台或规则文件的约定。以下内容全部由规则文件的
+`src/utils/register-allocator.rkt` 不预设任何目标平台或规则文件的约定。以下内容全部由规则文件的
 `mapping` 定义，并通过参数显式传给分配器（以 `example/rv32_elf/rules-0.scm` 为例）：
 
 - `reg-pools`：各角色寄存器表及分配优先级（`arg` / `temp` / `saved`）；
@@ -251,7 +268,7 @@ example.scm + build.scm
    返回值寄存器不加入序言保存列表，以免把刚写好的返回值覆盖掉。
    `signature` 从替换后的函数体提取，记录真实的 ABI 实参/返回寄存器。
 
-分配器辅助过程通过 `src/translate-utils.rkt` 重新导出，规则文件可直接调用
+分配器辅助过程通过 `src/utils/all.rkt` 重新导出，规则文件可直接调用
 `register-pool` / `live-intervals` / `allocate-registers` 等过程。
 相关测试见 `test/register-allocator-test.rkt`，其中包含「不再出现 `end -> a2` 硬编码」的回归验证，
 以及使用自定义池/前缀/标签（非 RV32）验证分配器无硬编码的用例。
@@ -266,8 +283,6 @@ type/
 ├── LICENSE                   # 开源协议
 ├── CONTRIBUTING.md           # 贡献指南
 ├── ROADMAP.md                # 路线图
-├── info.rkt                  # 版本号唯一来源 + raco pkg 元数据
-├── type.rkt                  # 统一命令行 / REPL / 构建入口
 ├── example/                  # 示例程序
 │   ├── simple/
 │   ├── sum100_rv32/
@@ -275,26 +290,40 @@ type/
 │       ├── build.scm         # 「规则 + 工序」清单
 │       └── rv32-elf-builder.rkt
 ├── ruleset/                  # 规则库
-│   └── elf/
-│       └── elf-file.scm      # ELF32/64 文件布局规则
-├── src/                      # 翻译系统与构建工序
-│   ├── build-system.rkt      # 构建器:读取工序清单并依次执行
-│   ├── rule-loader.rkt       # 规则/源码 S 表达式加载
-│   ├── trie.rkt
-│   ├── register-allocator.rkt # 调用感知的线性扫描寄存器分配器
-│   ├── translate-utils.rkt    # 同时重新导出分配器辅助过程
-│   ├── translate-plugins.rkt
-│   ├── source-processors.rkt
-│   ├── translate-system.rkt  # 默认翻译工序的核心实现
-│   ├── process/              # 各阶段工序适配器
-│   │   ├── process-utils.rkt
-│   │   ├── symbol-tools.rkt
-│   │   ├── translate-process.rkt
-│   │   ├── link-process.rkt
-│   │   ├── encode-process.rkt
-│   │   └── elf-process.rkt
-│   └── wrapper/              # 文件包装器
-│       └── elf-file-wrapper.rkt
+├── src/                      # 翻译系统与构建系统
+│   ├── info.rkt              # 版本号唯一来源 + raco pkg 元数据
+│   ├── type.rkt              # 统一命令行 / REPL / 构建入口
+│   ├── type-gui.rkt          # 图形界面：选择构建、规则集与阶段对照
+│   ├── build/                # 构建编排与工序适配
+│   │   ├── system.rkt        # 构建器:读取工序清单并依次执行
+│   │   ├── env.rkt           # 路径解析、构建环境与工序选项
+│   │   ├── loader.rkt        # 规则/源码加载
+│   │   ├── source.rkt        # 多文件源码合并
+│   │   ├── memory.rkt        # 符号/重定位提取与数据段布局
+│   │   └── stages/           # 各阶段工序适配器
+│   │       ├── translate.rkt
+│   │       ├── link.rkt
+│   │       ├── encode.rkt
+│   │       ├── wrap-elf.rkt
+│   │       └── wrap-bin.rkt
+│   ├── engine/               # 翻译引擎核心
+│   │   ├── translate.rkt     # 默认翻译工序的核心实现
+│   │   ├── plugins.rkt       # 翻译插件
+│   │   └── processors.rkt    # 源处理插件
+│   ├── format/               # 文件格式包装器
+│   │   ├── elf.rkt           # ELF32/64 文件包装
+│   │   └── elf-file.scm      # ELF32/64 文件布局规则
+│   └── utils/                # 公共工具(按作用分类)
+│       ├── all.rkt           # 汇总导出与规则求值命名空间
+│       ├── state.rkt         # 阶段状态通道
+│       ├── log.rkt           # 调试日志
+│       ├── base.rkt          # 基础列表、S 表达式与嵌套关联列表
+│       ├── machine.rkt       # 位操作、二进制构造与架构地址辅助
+│       ├── location.rkt      # 符号路径扫描与相对定位
+│       ├── signature.rkt     # 函数签名匹配
+│       ├── relocate.rkt      # 标签重定位
+│       ├── trie.rkt          # 规则 trie
+│       └── register-allocator.rkt # 调用感知的线性扫描寄存器分配器
 ├── test/                     # 测试套件
 │   ├── trie-test.rkt
 │   ├── translate-utils-test.rkt

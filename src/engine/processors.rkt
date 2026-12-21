@@ -2,7 +2,10 @@
 
 (provide (all-defined-out))
 
-(require "translate-utils.rkt")
+(require "../utils/log.rkt"
+         "../utils/base.rkt"
+         "../utils/location.rkt"
+         "../utils/relocate.rkt")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ; Description: 根据给定的注释判断规则,递归移除 S-表达式中所有被判定为注释的子表达式。

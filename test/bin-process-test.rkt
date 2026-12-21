@@ -3,8 +3,8 @@
 (require rackunit
          rackunit/text-ui
          racket/file
-         "../src/process/bin-process.rkt"
-         "../src/process/process-utils.rkt")
+         "../src/build/stages/wrap-bin.rkt"
+         "../src/build/env.rkt")
 
 ;; ============================================================================
 ;; 测试辅助

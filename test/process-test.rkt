@@ -3,12 +3,12 @@
 (require rackunit
          rackunit/text-ui
          racket/file
-         "../src/process/process-utils.rkt"
-         "../src/process/symbol-tools.rkt"
-         "../src/process/translate-process.rkt"
-         "../src/process/link-process.rkt"
-         "../src/process/encode-process.rkt"
-         "../src/process/elf-process.rkt")
+         "../src/build/env.rkt"
+         "../src/build/memory.rkt"
+         "../src/build/stages/translate.rkt"
+         "../src/build/stages/link.rkt"
+         "../src/build/stages/encode.rkt"
+         "../src/build/stages/wrap-elf.rkt")
 
 ;; ============================================================================
 ;; 测试辅助

@@ -4,7 +4,7 @@
 
 (require rackunit
          racket/runtime-path
-         (file "../../src/build-system.rkt"))
+         (file "../../src/build/system.rkt"))
 
 (define-runtime-path repo-root-path "../..")
 (define repo-root (simplify-path repo-root-path))

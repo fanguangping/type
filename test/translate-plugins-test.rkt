@@ -2,7 +2,7 @@
 
 (require rackunit
          rackunit/text-ui
-         "../src/translate-plugins.rkt")
+         "../src/engine/plugins.rkt")
 
 ;; 通过 plugin 获取各处理器
 (define eval-handler (plugin ':=))

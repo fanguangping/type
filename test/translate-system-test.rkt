@@ -2,9 +2,9 @@
 
 (require rackunit
          rackunit/text-ui
-         "../src/translate-system.rkt"
-         "../src/translate-plugins.rkt"
-         "../src/trie.rkt")
+         "../src/engine/translate.rkt"
+         "../src/engine/plugins.rkt"
+         "../src/utils/trie.rkt")
 
 ;; ============================================================================
 ;; 辅助函数测试
@@ -90,6 +90,21 @@
       (define rules '((rules)))
       (define result (translate src '() rules))
       (check-equal? (first result) '(+ 1 2)))
+
+    (test-case "translate carries stage state outside AST"
+      (define rules
+        '((rules
+           (processor (post (upgrade (lambda (x) x) :<-)))
+           (function
+            (put-state (v) (stage-state-set! v) '(done)))
+           (macro
+            (:start (x)
+             (: out (put-state x))
+             (:<- out))))))
+      (define result (translate '(:start 42) '() rules #:state '()))
+      (check-equal? (first result) 'done)
+      (check-equal? (third result) 42)
+      (check-false (string-contains? (format "~s" (first result)) "42")))
     ))
 
 (run-tests translate-system-tests)

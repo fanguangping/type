@@ -4,10 +4,10 @@
 ;; ELF 包装工序 (ELF wrap process)
 ;; ============================================================================
 ;; 构建链的末端工序。把构建环境中的代码、符号与重定位信息交给
-;; src/wrapper/elf-file-wrapper.rkt,生成 ELF 可执行文件或可重定位目标文件。
+;; src/format/elf.rkt,生成 ELF 可执行文件或可重定位目标文件。
 
-(require "../wrapper/elf-file-wrapper.rkt")
-(require "process-utils.rkt")
+(require "../../format/elf.rkt")
+(require "../env.rkt")
 
 (provide elf-process)
 

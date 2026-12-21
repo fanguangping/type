@@ -4,10 +4,10 @@
          rackunit/text-ui
          racket/file
          racket/runtime-path
-         "../src/wrapper/elf-file-wrapper.rkt")
+         "../src/format/elf.rkt")
 
 (define-runtime-path rules-path
-  (build-path ".." "ruleset" "elf" "elf-file.scm"))
+  (build-path ".." "src" "format" "elf-file.scm"))
 
 ;; 在关联表中查找 key 的值。
 (define (alist-value key alst [default #f])

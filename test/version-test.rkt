@@ -4,9 +4,9 @@
          rackunit/text-ui
          racket/runtime-path
          racket/string
-         "../type.rkt")
+         "../src/type.rkt")
 
-(define-runtime-path info-path "../info.rkt")
+(define-runtime-path info-path "../src/info.rkt")
 
 ;; ============================================================================
 ;; 测试辅助
@@ -27,7 +27,7 @@
   (test-suite
    "Version and UI Tests"
 
-   (test-case "*type-version* 从 info.rkt 读取且格式正确"
+   (test-case "*type-version* 从 src/info.rkt 读取且格式正确"
      (check-true (string? *type-version*))
      (check-true (regexp-match? #px"^[0-9]+\\.[0-9]+\\.[0-9]+$"
                                 *type-version*))

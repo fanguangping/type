@@ -1,6 +1,6 @@
 #lang racket
 
-(require "../../src/translate-system.rkt")
+(require "../../src/engine/translate.rkt")
 
 (define (translate-program src-dir build-dir src-file rule-files)
   (define (safe f t)

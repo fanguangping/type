@@ -10,14 +10,70 @@
          global-append-handler
          origin-handler
          global-init-notation
-         source-notation)
+         source-notation
+         prepare-function-rules!)
 
-(require "translate-utils.rkt")
+(require "../utils/all.rkt")
 (define ns (utils-namespace))
 
 (define (builtin-operator? sym)
   (let ([val (namespace-variable-value sym #t (lambda () #f) ns)])
     (procedure? val)))
+
+;; 规则文件里的 function 规则之间可以互相调用：把 function 规则名预先绑定到
+;; 规则求值命名空间中。与命名空间已有绑定（racket 语法/过程、utils/all.rkt
+;; 导出）同名的规则函数不做绑定，以免遮蔽内建绑定；它们仍可作为规则头调用。
+(define reserved-ns-symbols
+  (let ([h (make-hasheq)])
+    (for ([s (in-list (namespace-mapped-symbols ns))])
+      (hash-set! h s #t))
+    h))
+
+(define function-rule-cache (make-hasheq)) ; name -> rule pair
+(define function-proc-cache (make-hasheq)) ; name -> resolved procedure
+
+;; 解析（首次调用时 eval）一个 function 规则并缓存结果。
+(define (resolve-rule-function sym f)
+  (define cached (hash-ref function-rule-cache sym #f))
+  (cond
+    [(and cached (equal? cached f))
+     (or (hash-ref function-proc-cache sym #f)
+         (let ([p (eval (cdr f) ns)])
+           (hash-set! function-proc-cache sym p)
+           (unless (hash-has-key? reserved-ns-symbols sym)
+             (namespace-set-variable-value! sym p #t ns))
+           p))]
+    [else
+     (let ([p (eval (cdr f) ns)])
+       (hash-set! function-rule-cache sym f)
+       (hash-set! function-proc-cache sym p)
+       (unless (hash-has-key? reserved-ns-symbols sym)
+         (namespace-set-variable-value! sym p #t ns))
+       p)]))
+
+;; 在求值前为规则集中所有 function 规则安装惰性转发过程，使函数体内可以
+;; 前向引用、相互递归调用其它 function 规则。
+(define (prepare-function-rules! rules)
+  (define (install name def)
+    (define pair (cons 'function (cons 'lambda (cdr def))))
+    (define cached (hash-ref function-rule-cache name #f))
+    (unless (and cached (equal? cached pair))
+      (hash-set! function-rule-cache name pair)
+      (hash-remove! function-proc-cache name)
+      (unless (hash-has-key? reserved-ns-symbols name)
+        (namespace-set-variable-value!
+         name
+         (lambda args
+           (apply (resolve-rule-function name pair) args))
+         #t ns))))
+  (for ([form (in-list rules)])
+    (when (and (pair? form) (eq? (car form) 'rules))
+      (for ([group (in-list (cdr form))])
+        (when (and (pair? group) (eq? (car group) 'function))
+          (for ([def (in-list (cdr group))])
+            (when (and (pair? def) (symbol? (car def)))
+              (install (car def) def)))))))
+  (void))
 
 ; 绑定 global-init-notation 标记
 (define global-init-notation '!!)
@@ -81,7 +137,7 @@
   (define (func sym)
     (let ((f (rule-selector sym)))
       (if (and f (equal? (safe car f) 'function))
-          (eval (cdr f) ns)
+          (resolve-rule-function sym f)
           (if (builtin-operator? sym)
               (eval sym ns)
               #f))))

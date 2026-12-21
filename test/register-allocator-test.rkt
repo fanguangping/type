@@ -11,10 +11,10 @@
 (require rackunit
          rackunit/text-ui
          racket/runtime-path
-         "../src/register-allocator.rkt"
-         "../src/translate-utils.rkt"
-         "../src/translate-system.rkt"
-         "../src/rule-loader.rkt")
+         "../src/utils/register-allocator.rkt"
+         "../src/utils/all.rkt"
+         "../src/engine/translate.rkt"
+         "../src/build/loader.rkt")
 
 ;; 递归收集满足 pred? 的节点,保留节点本身的结构(不同于 flatten)。
 ;; 测试文件所在目录,保证 raco test 从任意工作目录运行都能找到示例

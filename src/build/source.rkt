@@ -8,7 +8,7 @@
 ;;
 ;; 注释约定与规则文件一致:文件读取已由 rule-loader 负责剥离注释。
 
-(require "../rule-loader.rkt")
+(require "loader.rkt")
 
 (provide program-section
          merge-programs

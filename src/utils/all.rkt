@@ -11,7 +11,8 @@
          (all-from-out "machine.rkt")
          (all-from-out "location.rkt")
          (all-from-out "signature.rkt")
-         (all-from-out "relocate.rkt"))
+         (all-from-out "relocate.rkt")
+         (all-from-out "shuttle.rkt"))
 
 (require "register-allocator.rkt"
          "state.rkt"
@@ -20,7 +21,8 @@
          "machine.rkt"
          "location.rkt"
          "signature.rkt"
-         "relocate.rkt")
+         "relocate.rkt"
+         "shuttle.rkt")
 
 ; --- 为 eval 创建预制命名空间 ---
 

@@ -227,6 +227,11 @@
   (define (match-pattern pattern args)
     (let loop ((p pattern) (args args) (bindings '()))
       (cond
+        ;; 整个模式为一个符号时,绑定完整的实参列表(不做单参数解包)。
+        ;; 用于变长算符(如 !cond / !case / >>>)需要区分"一个列表参数"和
+        ;; "多个参数"的场合。
+        [(symbol? p)
+         (reverse (cons (list p args) bindings))]
         [(null? p)
          (if (null? args)
              (reverse bindings)
@@ -345,6 +350,31 @@
           (second node)
           (first (eval-handler (third node) rule-selector local global))))
   (list '() local-bindings global))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; 说明: 连续局部变量绑定处理器,节点格式为 '(: : var1 expr1 var2 expr2 ...)。
+;       按顺序求值每一对表达式并更新局部环境,后面的表达式可引用前面的绑定。
+; 输入:
+;   node         -> 形如 '(:: var1 expr1 var2 expr2 ...) 的列表
+;   rule-selector -> 规则选择函数
+;   local        -> 当前局部绑定
+;   global       -> 当前全局绑定
+; 输出:
+;   返回三个值的列表:('() 更新后的local 原global)
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+(define (local-bind-many-handler node rule-selector local global)
+  (log-print "[local-bind-many-handler]" node local global)
+  (define args (cdr node))
+  (unless (even? (length args))
+    (error 'local-bind-many-handler ":: expects variable/expression pairs: ~s" node))
+  (let loop ([pairs args] [current-local local])
+    (if (null? pairs)
+        (list '() current-local global)
+        (let* ([var (car pairs)]
+               [expr (cadr pairs)]
+               [value (first (eval-handler expr rule-selector current-local global))]
+               [next-local (bind current-local var value)])
+          (loop (cddr pairs) next-local)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ; 说明: 局部变量附加处理器,将求值后的值附加到局部环境中指定变量的值列表后。
@@ -490,6 +520,8 @@
      local-bind-handler)
     (':+
      local-append-handler)
+    ('::
+     local-bind-many-handler)
     ('!!
      global-init-handler)
     ('!

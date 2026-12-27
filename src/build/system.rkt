@@ -89,23 +89,53 @@
     (error who "no source files declared"))
   files)
 
+;; 解析可选的显式规则根参数：支持路径或已读取的 root-policy。
+(define (resolve-root-config base-dir root-config)
+  (cond
+    [(not root-config) #f]
+    [(or (string? root-config) (path? root-config))
+     (define p (path-string->path root-config))
+     (read-root-config
+      (if (absolute-path? p)
+          p
+          (build-path (path-string->path base-dir) p)))]
+    [(root-policy? root-config) root-config]
+    [else (error 'build "bad root config: ~s" root-config)]))
+
+;; 若全局选项声明了 rules-root 且目录下存在 root.scm，则自动加载规则根。
+(define (discover-root-config base-dir options)
+  (define root (options-ref options 'rules-root #f))
+  (and root
+       (let* ([root-dir (relative->path-string base-dir root)]
+              [root-file (build-path root-dir "root.scm")])
+         (and (file-exists? root-file)
+              (read-root-config root-file)))))
+
 ;; 依次执行工序清单。
 ;; source-file : 单个源文件路径,或源文件路径列表(相对 base-dir)
 ;; stages      : 工序声明列表,形如 '((translate (rules "...")) ...)
 ;; on-init  : (env -> any), 在读取源码后、执行首个工序前调用。
 ;; on-stage : (index name decl options before-env after-env -> any),
 ;;            每个工序成功完成后调用，供 GUI 等调用方记录阶段输出。
+;; #:root-config : 可选规则根策略或 root.scm 路径；未提供时若 rules-root
+;;                 目录下存在 root.scm 则自动加载。
 (define (build source-file stages
                #:base-dir [base-dir (current-directory)]
                #:dump-dir [dump-dir #f]
                #:global-options [global-options '()]
+               #:root-config [root-config #f]
                #:on-init [on-init #f]
                #:on-stage [on-stage #f])
   (define source-files (normalize-source-files source-file 'build))
   (define source-paths
     (map (lambda (p) (relative->path-string base-dir p)) source-files))
+  (define root-policy
+    (or (resolve-root-config base-dir root-config)
+        (discover-root-config base-dir global-options)))
   (define include-seen (make-hash))
-  (define programs (map (lambda (p) (read-source p include-seen)) source-paths))
+  (define programs
+    (map (lambda (p) (read-source p include-seen #:root-policy root-policy))
+         source-paths))
   (define initial-source
     (if (null? (cdr programs))
         (car programs)
@@ -185,6 +215,7 @@
 (define (build-file path
                     #:dump-dir [dump-dir #f]
                     #:options [options '()]
+                    #:root-config [root-config #f]
                     #:on-init [on-init #f]
                     #:on-stage [on-stage #f])
   (define decl (read-build-declaration path))
@@ -193,5 +224,6 @@
          #:base-dir (build-decl-base-dir decl)
          #:dump-dir (or dump-dir (build-decl-dump-dir decl))
          #:global-options (append (build-decl-global-options decl) options)
+         #:root-config root-config
          #:on-init on-init
          #:on-stage on-stage))

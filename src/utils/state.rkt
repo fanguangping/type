@@ -18,3 +18,17 @@
   (define box (current-stage-state))
   (when box (set-box! box value))
   value)
+
+;; ============================================================================
+;; 规则运行时通道 (rule runtime)
+;; ============================================================================
+;; 仅在一次 translate 调用内有效，不写入阶段源码/状态文件，也不跨阶段传递。
+;; 供语义规则（macro）访问当前阶段的编译器状态，如标签计数器、循环栈等。
+(define current-rule-runtime (make-parameter (box #f)))
+
+(define (rule-runtime)
+  (unbox (current-rule-runtime)))
+
+(define (rule-runtime-set! value)
+  (set-box! (current-rule-runtime) value)
+  value)

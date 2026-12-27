@@ -15,7 +15,16 @@
          read-source
          read-rules
          relative->path-string
-         path-string->path)
+         path-string->path
+         (struct-out root-policy)
+         read-root-config
+         apply-source-policy)
+
+;; 规则根策略数据结构：
+;; forbid-prefixes/forbid-symbols/allow-symbols 为字符串列表；
+;; escapes 为 (源前缀 . 解码前缀) 的列表，按配置顺序匹配。
+(struct root-policy (forbid-prefixes forbid-symbols allow-symbols escapes)
+  #:transparent)
 
 ;; 安全取第一个/最后一个元素。
 (define (safe-first t) (if (null? t) #f (car t)))
@@ -72,7 +81,147 @@
      (append* (map include-leaf-forms x))]
     [else (list x)]))
 
-(define (expand-source-includes node current-file stack seen)
+;; ---------------------------------------------------------------------------
+;; 规则根与源码符号策略
+;; ---------------------------------------------------------------------------
+
+(define (root-config-fail path fmt . args)
+  (error 'root-config "~a: ~a" path (apply format fmt args)))
+
+(define (string-list-root-field path key values)
+  (for ([value (in-list values)])
+    (unless (string? value)
+      (root-config-fail path "~a expects string values, got ~s" key value))
+    (when (string=? value "")
+      (root-config-fail path "~a must not be empty" key)))
+  values)
+
+(define (parse-source-symbols path form)
+  (define prefixes '())
+  (define symbols '())
+  (define allows '())
+  (define escapes '())
+  (for ([entry (in-list (cdr form))])
+    (unless (and (list? entry) (pair? entry))
+      (root-config-fail path "bad source-symbols option: ~s" entry))
+    (define key (car entry))
+    (define args (cdr entry))
+    (case key
+      [(forbid-prefix)
+       (when (null? args)
+         (root-config-fail path "forbid-prefix expects at least one string"))
+       (set! prefixes
+             (append prefixes
+                     (string-list-root-field path 'forbid-prefix args)))]
+      [(forbid-symbol)
+       (when (null? args)
+         (root-config-fail path "forbid-symbol expects at least one string"))
+       (set! symbols
+             (append symbols
+                     (string-list-root-field path 'forbid-symbol args)))]
+      [(allow-symbol)
+       (when (null? args)
+         (root-config-fail path "allow-symbol expects at least one string"))
+       (set! allows
+             (append allows
+                     (string-list-root-field path 'allow-symbol args)))]
+      [(escape)
+       (unless (and (= (length args) 2)
+                    (string? (car args))
+                    (string? (cadr args))
+                    (not (string=? (car args) ""))
+                    (not (string=? (cadr args) "")))
+         (root-config-fail path
+                           "escape expects (escape 源码前缀 解码前缀) with non-empty strings, got ~s"
+                           entry))
+       (set! escapes (append escapes (list (cons (car args) (cadr args)))))]
+      [else
+       (root-config-fail path "unknown source-symbols option: ~s" key)]))
+  (root-policy prefixes symbols allows escapes))
+
+;; 读取规则根文件 ruleset/root.scm。
+(define (read-root-config path)
+  (define path-str (if (path? path) (path->string path) path))
+  (define form (file->sexp path-str))
+  (unless (and (list? form) (pair? form) (eq? (car form) 'root))
+    (root-config-fail path-str "expected (root ...), got ~s" form))
+  (define version-seen? #f)
+  (define version #f)
+  (define source-form #f)
+  (define source-seen? #f)
+  (for ([entry (in-list (cdr form))])
+    (unless (and (list? entry) (pair? entry))
+      (root-config-fail path-str "bad root option: ~s" entry))
+    (case (car entry)
+      [(version)
+       (when version-seen?
+         (root-config-fail path-str "duplicate version option"))
+       (unless (and (= (length entry) 2) (integer? (cadr entry)))
+         (root-config-fail path-str "version expects one integer, got ~s" entry))
+       (set! version-seen? #t)
+       (set! version (cadr entry))]
+      [(source-symbols)
+       (when source-seen?
+         (root-config-fail path-str "duplicate source-symbols option"))
+       (set! source-seen? #t)
+       (set! source-form entry)]
+      [else
+       (root-config-fail path-str "unknown root option: ~s" (car entry))]))
+  (unless version-seen?
+    (root-config-fail path-str "missing version option"))
+  (unless (= version 1)
+    (root-config-fail path-str "unsupported root version ~s" version))
+  (unless source-seen?
+    (root-config-fail path-str "missing source-symbols option"))
+  (parse-source-symbols path-str source-form))
+
+;; 对源码 S-表达式应用规则根：先解码转义符号，再检查禁用符号。
+;; 未传规则根时原样返回，保持旧调用兼容。
+(define (apply-source-policy form policy [source-path #f])
+  (if (not policy)
+      form
+      (let ([path (cond
+                    [(not source-path) "<source>"]
+                    [(path? source-path) (path->string source-path)]
+                    [else source-path])]
+            [prefixes (root-policy-forbid-prefixes policy)]
+            [symbols (root-policy-forbid-symbols policy)]
+            [allows (root-policy-allow-symbols policy)]
+            [escapes (root-policy-escapes policy)])
+        (define (rewrite-symbol sym)
+          (define text (symbol->string sym))
+          (define escape
+            (findf (lambda (entry)
+                     (string-prefix? text (car entry)))
+                   escapes))
+          (if escape
+              (string->symbol
+               (string-append (cdr escape)
+                              (substring text (string-length (car escape)))))
+              (cond
+                [(member text allows) sym]
+                [(member text symbols)
+                 (error 'root-source
+                        "~a: forbidden source symbol ~s (forbid-symbol)"
+                        path text)]
+                [else
+                 (define bad-prefix
+                   (findf (lambda (prefix) (string-prefix? text prefix))
+                          prefixes))
+                 (if bad-prefix
+                     (error 'root-source
+                            "~a: forbidden source symbol ~s (forbid-prefix ~s)"
+                            path text bad-prefix)
+                     sym)])))
+        (define (walk node)
+          (cond
+            [(symbol? node) (rewrite-symbol node)]
+            [(pair? node) (cons (walk (car node)) (walk (cdr node)))]
+            [(vector? node) (list->vector (map walk (vector->list node)))]
+            [else node]))
+        (walk form))))
+
+(define (expand-source-includes node current-file stack seen root-policy)
   (cond
     [(and (pair? node) (eq? (car node) 'include))
      (unless (and (= (length node) 2) (string? (cadr node)))
@@ -89,24 +238,30 @@
      (if (hash-has-key? seen target-str)
          '()
          (let* ([_ (hash-set! seen target-str #t)]
-                [raw (file->sexp target-str)]
+                [raw (apply-source-policy (file->sexp target-str)
+                                          root-policy
+                                          target-str)]
                 [expanded
-                 (expand-source-includes raw target-str (cons target-str stack) seen)])
+                 (expand-source-includes raw target-str (cons target-str stack)
+                                         seen root-policy)])
            (append* (map include-leaf-forms expanded))))]
     [(list? node)
      (list
       (append* (map (lambda (c)
-                      (expand-source-includes c current-file stack seen))
+                      (expand-source-includes c current-file stack seen root-policy))
                     node)))]
     [else (list node)]))
 
 ;; 读取源文件,返回其程序形式,例如 (:program ...)。
 ;; 可选 seen 用于多文件构建时对共享 include 去重。
-(define (read-source path [seen #f])
+;; #:root-policy 为规则根策略；对每个源码/include 文件应用一次。
+(define (read-source path
+                     [seen #f]
+                     #:root-policy [root-policy #f])
   (define seen* (or seen (make-hash)))
   (define abs (path->string (simplify-path (path->complete-path path))))
-  (define raw (file->sexp abs))
-  (define expanded (expand-source-includes raw abs (list abs) seen*))
+  (define raw (apply-source-policy (file->sexp abs) root-policy abs))
+  (define expanded (expand-source-includes raw abs (list abs) seen* root-policy))
   (cond
     [(null? expanded) '(:program)]
     [(null? (cdr expanded)) (car expanded)]

@@ -49,5 +49,8 @@
               (apply append (map (lambda (p) (program-section p ':bss)) programs)))))
 
 ;; 从一组路径读取源码并合并。路径应已由调用方解析为绝对路径。
-(define (read-source-programs paths [who 'read-source-programs])
-  (merge-programs (map read-source paths) who))
+(define (read-source-programs paths [who 'read-source-programs]
+                               #:root-policy [root-policy #f])
+  (merge-programs
+   (map (lambda (p) (read-source p #f #:root-policy root-policy)) paths)
+   who))

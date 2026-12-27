@@ -105,6 +105,43 @@
       (check-equal? (first result) 'done)
       (check-equal? (third result) 42)
       (check-false (string-contains? (format "~s" (first result)) "42")))
+
+    (test-case "local binding form list expands in traversal order"
+      (define rules
+        '((rules
+           (processor (post (upgrade (lambda (x) x) :<-)))
+           (function
+            (enter () (stage-state-set! 'in) '())
+            (leave () (stage-state-set! 'out) '())
+            (make-inner () '((inner)))
+            (must-in ()
+                     (unless (eq? (stage-state) 'in)
+                       (error "expanded outside traversal scope"))
+                     '()))
+           (macro
+            (inner ()
+             (: checked (must-in))
+             (ok))
+            (outer ()
+             (enter)
+             (: items (make-inner))
+             (:<- items)
+             (leave))))))
+      (define result (translate '(outer) '() rules #:state '()))
+      (check-equal? (first result) '(ok))
+      (check-equal? (third result) 'out))
+
+    (test-case "continuous local bindings evaluate in order"
+      (define rules
+        '((rules
+           (processor (post (upgrade (lambda (x) x) :<-)))
+           (macro
+            (start ()
+             (:: a 1 b (+ a 2))
+             (: out (list a b))
+             (:<- out))))))
+      (define result (translate '(start) '() rules #:state '()))
+      (check-equal? (first result) '(1 3)))
     ))
 
 (run-tests translate-system-tests)

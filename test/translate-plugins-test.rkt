@@ -8,6 +8,7 @@
 (define eval-handler (plugin ':=))
 (define macro-expand-handler (plugin '>=<))
 (define local-bind-handler (plugin ':))
+(define local-bind-many-handler (plugin '::))
 (define local-append-handler (plugin ':+))
 (define global-bind-handler (plugin '!))
 (define global-append-handler (plugin '!+))
@@ -123,6 +124,18 @@
                (check-equal? new-code '(:<- ((list 1 2 ()))))
                (check-equal? new-local '((a 1) (b 2) (rest ()))))
 
+    (test-case "整体符号模式 - 绑定完整实参列表"
+               (define (rule-selector sym)
+                 (case sym [(f) '(macro f args (list args))] [else #f]))
+               (define node '(f (a 1) (b 2)))
+               (define result (macro-expand-handler node rule-selector '() '()))
+               (define new-code (first result))
+               (define new-local (second result))
+               (define global (third result))
+               (check-equal? new-code '(:<- ((list ((a 1) (b 2))))))
+               (check-equal? new-local '((args ((a 1) (b 2)))))
+               (check-equal? global '()))
+
     (test-case "带可选关键字 - 全部提供"
                (define (rule-selector sym)
                  (case sym [(f) '(macro f (func-name #:in in-regs #:out out-regs body) (some-op body))] [else #f]))
@@ -224,6 +237,48 @@
                (check-equal? (first result) '())
                (check-equal? (second result) expected-local)
                (check-equal? (third result) global-base)))
+
+   ;; ------------------------------------------------------------------------
+   ;; local-bind-many-handler 测试
+   ;; ------------------------------------------------------------------------
+   (test-suite
+    "local-bind-many-handler"
+
+    (test-case "连续绑定并使后续表达式引用前面的绑定"
+               (define result
+                 (local-bind-many-handler
+                  '(:: e (+ a b) f (* e c))
+                  rule-selector local-base global-base))
+               (define expected-local
+                 '((a 1) (b 2) (c 3) (d ("hello" "world")) (e 3) (f 9)))
+               (check-equal? (first result) '())
+               (check-equal? (second result) expected-local)
+               (check-equal? (third result) global-base))
+
+    (test-case "更新已有变量后后续表达式读取新值"
+               (define result
+                 (local-bind-many-handler
+                  '(:: a (+ a 10) b (+ a 1))
+                  rule-selector local-base global-base))
+               (define expected-local
+                 '((a 11) (b 12) (c 3) (d ("hello" "world"))))
+               (check-equal? (first result) '())
+               (check-equal? (second result) expected-local)
+               (check-equal? (third result) global-base))
+
+    (test-case "空连续绑定不改变环境"
+               (define result
+                 (local-bind-many-handler '(::) rule-selector local-base global-base))
+               (check-equal? (first result) '())
+               (check-equal? (second result) local-base)
+               (check-equal? (third result) global-base))
+
+    (test-case "变量和表达式未成对时报错"
+               (check-exn exn:fail?
+                          (lambda ()
+                            (local-bind-many-handler
+                             '(:: e (+ a b) f)
+                             rule-selector local-base global-base)))))
 
    ;; ------------------------------------------------------------------------
    ;; local-append-handler 测试

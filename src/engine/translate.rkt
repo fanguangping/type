@@ -214,7 +214,14 @@
            (walk-node n l g d rule-selector original-source))  ; 只接受4个参数,original-source 由闭包捕获
          (apply-plugin-or-rule node rule-selector local global ctrl-num walk-next original-source))
         (else
-         (list (eval-atom node local global) local global)))))
+         ;; 局部绑定值可能是尚未展开的语法列表（由 `:` 计算并通过 `:<-` 插入）。
+         ;; 在同一轮递归遍历它，保证同一作用域内的状态标记与宏展开顺序一致。
+         (define lr (and (symbol? node) (assoc node local)))
+         (if (and lr (pair? (binding-value lr)))
+             (let ([res (walk-node (binding-value lr) '() global
+                                   (sub1 ctrl-num) rule-selector original-source)])
+               (list (first res) local (third res)))
+             (list (eval-atom node local global) local global))))))
 
 ;; ============================================================================
 ;; 固定点遍历(直到无变化)
@@ -241,7 +248,8 @@
   (check-reserved-symbols preprocessed)
   (define global-env (append global (initialize-global-bindings mappings rule-selector)))
   (define state-box (box state))
-  (parameterize ([current-stage-state state-box])
+  (parameterize ([current-stage-state state-box]
+                 [current-rule-runtime (box #f)])
     (define walked (fixed-point-walk preprocessed global-env rule-selector source))
     (define final (postprocess-source (first walked) rules))
     (list final (third walked) (unbox state-box))))
